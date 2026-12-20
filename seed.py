@@ -1,59 +1,70 @@
-from faker import Faker
-from random import randint, choice
 from datetime import datetime, timedelta
+from random import choice, randint
 
-from db import engine, SessionLocal
-from models import Base, Group, Student, Teacher, Subject, Grade
+from faker import Faker
+
+from db import SessionLocal
+from models import Grade, Group, Student, Subject, Teacher
 
 fake = Faker()
 
-Base.metadata.create_all(bind=engine)
-
-session = SessionLocal()
-
-# GROUPS
-groups = [Group(name=f"GR-{i}") for i in range(1, 4)]
-session.add_all(groups)
-
-# TEACHERS
-teachers = [Teacher(fullname=fake.name()) for _ in range(4)]
-session.add_all(teachers)
-
-# SUBJECTS
-subjects = [
-    Subject(name="Math", teacher=teachers[0]),
-    Subject(name="Physics", teacher=teachers[1]),
-    Subject(name="History", teacher=teachers[2]),
-    Subject(name="Biology", teacher=teachers[3]),
+SUBJECT_NAMES = [
+    "Math",
+    "Physics",
+    "History",
+    "Biology",
+    "Chemistry",
+    "English",
+    "Programming",
 ]
-session.add_all(subjects)
 
-# STUDENTS
-students = []
-for _ in range(40):
-    students.append(
-        Student(
-            fullname=fake.name(),
-            group=choice(groups)
-        )
-    )
 
-session.add_all(students)
-session.commit()
+def seed():
+    session = SessionLocal()
+    try:
+        session.query(Grade).delete()
+        session.query(Student).delete()
+        session.query(Subject).delete()
+        session.query(Teacher).delete()
+        session.query(Group).delete()
+        session.commit()
 
-# GRADES
-for student in students:
-    for subject in subjects:
-        for _ in range(randint(5, 10)):
-            grade = Grade(
-                student=student,
-                subject=subject,
-                grade=randint(1, 12),
-                date=datetime.now() - timedelta(days=randint(0, 100))
-            )
-            session.add(grade)
+        groups = [Group(name=f"GR-{i}") for i in range(1, 4)]
+        session.add_all(groups)
 
-session.commit()
-session.close()
+        teachers = [Teacher(fullname=fake.name()) for _ in range(4)]
+        session.add_all(teachers)
 
-print("Database seeded successfully")
+        subjects = [
+            Subject(name=name, teacher=teachers[i % len(teachers)])
+            for i, name in enumerate(SUBJECT_NAMES)
+        ]
+        session.add_all(subjects)
+
+        students = [
+            Student(fullname=fake.name(), group=choice(groups))
+            for _ in range(40)
+        ]
+        session.add_all(students)
+        session.commit()
+
+        for student in students:
+            total_grades = randint(10, 20)
+            for _ in range(total_grades):
+                session.add(
+                    Grade(
+                        student=student,
+                        subject=choice(subjects),
+                        grade=randint(1, 12),
+                        date=datetime.now().date() - timedelta(days=randint(0, 100)),
+                    )
+                )
+
+        session.commit()
+        print("Database seeded successfully")
+    finally:
+        session.close()
+
+
+if __name__ == "__main__":
+    seed()
